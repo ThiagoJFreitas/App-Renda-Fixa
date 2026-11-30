@@ -1,0 +1,153 @@
+{
+  "entities": {
+    "SavedSimulation": {
+      "title": "SavedSimulation",
+      "description": "A user-authored fixed-income investment simulation saved to the cloud with market rates and top-performing asset summary.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase Auth UID of the simulation owner."
+        },
+        "title": {
+          "type": "string",
+          "description": "User-defined label for the simulation (1 to 80 characters)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional user notes about the simulation scenario (up to 300 characters)."
+        },
+        "initialAmount": {
+          "type": "number",
+          "description": "Initial lump-sum investment in BRL."
+        },
+        "monthlyContribution": {
+          "type": "number",
+          "description": "Recurring monthly deposit in BRL."
+        },
+        "termValue": {
+          "type": "integer",
+          "description": "Investment duration value in the selected unit."
+        },
+        "termUnit": {
+          "type": "string",
+          "enum": ["DAYS", "MONTHS", "YEARS"],
+          "description": "Unit for the investment duration."
+        },
+        "selicRate": {
+          "type": "number",
+          "description": "Annual Selic benchmark rate (% p.a.)."
+        },
+        "cdiRate": {
+          "type": "number",
+          "description": "Annual CDI benchmark rate (% p.a.)."
+        },
+        "ipcaRate": {
+          "type": "number",
+          "description": "Annual IPCA inflation rate (% p.a.)."
+        },
+        "trRate": {
+          "type": "number",
+          "description": "Annual TR reference rate (% p.a.)."
+        },
+        "cdbCdiPercent": {
+          "type": "number",
+          "description": "Post-fixed CDB yield as percentage of CDI."
+        },
+        "cdbPrefixedRate": {
+          "type": "number",
+          "description": "Prefixed CDB annual rate (% p.a.)."
+        },
+        "cdbIpcaSpread": {
+          "type": "number",
+          "description": "Hybrid CDB IPCA+ fixed annual spread (% p.a.)."
+        },
+        "lciLcaCdiPercent": {
+          "type": "number",
+          "description": "Tax-exempt LCI/LCA yield as percentage of CDI."
+        },
+        "criCraIpcaSpread": {
+          "type": "number",
+          "description": "Tax-exempt CRI/CRA/Debenture Incentivada IPCA+ spread (% p.a.)."
+        },
+        "tesouroSelicSpread": {
+          "type": "number",
+          "description": "Tesouro Selic annual spread over Selic (% p.a.)."
+        },
+        "tesouroPrefixedRate": {
+          "type": "number",
+          "description": "Tesouro Prefixado annual rate (% p.a.)."
+        },
+        "tesouroIpcaSpread": {
+          "type": "number",
+          "description": "Tesouro IPCA+ annual fixed spread (% p.a.)."
+        },
+        "fundoDiAdminFee": {
+          "type": "number",
+          "description": "Annual administration fee for DI fund (% p.a.)."
+        },
+        "b3CustodyFee": {
+          "type": "number",
+          "description": "Annual B3 custody fee for Tesouro Direto (% p.a.)."
+        },
+        "bestAssetName": {
+          "type": "string",
+          "description": "Name of the highest net-return fixed-income instrument in this simulation."
+        },
+        "bestNetAmount": {
+          "type": "number",
+          "description": "Projected net redemption value in BRL for the winning instrument."
+        },
+        "totalInvested": {
+          "type": "number",
+          "description": "Total capital contributed over the simulation horizon in BRL."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable creation timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last modification timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "initialAmount",
+        "monthlyContribution",
+        "termValue",
+        "termUnit",
+        "selicRate",
+        "cdiRate",
+        "ipcaRate",
+        "trRate",
+        "cdbCdiPercent",
+        "cdbPrefixedRate",
+        "cdbIpcaSpread",
+        "lciLcaCdiPercent",
+        "criCraIpcaSpread",
+        "tesouroSelicSpread",
+        "tesouroPrefixedRate",
+        "tesouroIpcaSpread",
+        "fundoDiAdminFee",
+        "b3CustodyFee",
+        "bestAssetName",
+        "bestNetAmount",
+        "totalInvested",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/simulations/{simulationId}": {
+      "schema": {
+        "$ref": "#/entities/SavedSimulation"
+      },
+      "description": "Per-user cloud-synced fixed-income investment simulations."
+    }
+  }
+}

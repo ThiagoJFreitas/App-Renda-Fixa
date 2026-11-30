@@ -1,0 +1,6 @@
+{
+  "name": "Calculadora Renda Fixa",
+  "description": "Simulador e comparador de investimentos de renda fixa no Brasil com taxas do Banco Central e Tesouro Direto, gráficos interativos, exportação em PDF e sincronização na nuvem.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

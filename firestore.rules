@@ -1,0 +1,158 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTermUnit(unit) {
+      return unit is string && unit in ['DAYS', 'MONTHS', 'YEARS'];
+    }
+
+    function isValidSavedSimulation(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.userId == request.auth.uid &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             (!('notes' in data) || data.notes == null || (data.notes is string && data.notes.size() <= 300)) &&
+             data.initialAmount is number && data.initialAmount >= 0 && data.initialAmount <= 1000000000 &&
+             data.monthlyContribution is number && data.monthlyContribution >= 0 && data.monthlyContribution <= 100000000 &&
+             data.termValue is int && data.termValue >= 1 && data.termValue <= 36500 &&
+             isValidTermUnit(data.termUnit) &&
+             data.selicRate is number && data.selicRate >= 0 && data.selicRate <= 100 &&
+             data.cdiRate is number && data.cdiRate >= 0 && data.cdiRate <= 100 &&
+             data.ipcaRate is number && data.ipcaRate >= -20 && data.ipcaRate <= 100 &&
+             data.trRate is number && data.trRate >= 0 && data.trRate <= 50 &&
+             data.cdbCdiPercent is number && data.cdbCdiPercent >= 1 && data.cdbCdiPercent <= 500 &&
+             data.cdbPrefixedRate is number && data.cdbPrefixedRate >= 0 && data.cdbPrefixedRate <= 100 &&
+             data.cdbIpcaSpread is number && data.cdbIpcaSpread >= 0 && data.cdbIpcaSpread <= 50 &&
+             data.lciLcaCdiPercent is number && data.lciLcaCdiPercent >= 1 && data.lciLcaCdiPercent <= 500 &&
+             data.criCraIpcaSpread is number && data.criCraIpcaSpread >= 0 && data.criCraIpcaSpread <= 50 &&
+             data.tesouroSelicSpread is number && data.tesouroSelicSpread >= -5 && data.tesouroSelicSpread <= 20 &&
+             data.tesouroPrefixedRate is number && data.tesouroPrefixedRate >= 0 && data.tesouroPrefixedRate <= 100 &&
+             data.tesouroIpcaSpread is number && data.tesouroIpcaSpread >= 0 && data.tesouroIpcaSpread <= 50 &&
+             data.fundoDiAdminFee is number && data.fundoDiAdminFee >= 0 && data.fundoDiAdminFee <= 15 &&
+             data.b3CustodyFee is number && data.b3CustodyFee >= 0 && data.b3CustodyFee <= 5 &&
+             data.bestAssetName is string && data.bestAssetName.size() >= 1 && data.bestAssetName.size() <= 80 &&
+             data.bestNetAmount is number && data.bestNetAmount >= 0 && data.bestNetAmount <= 100000000000 &&
+             data.totalInvested is number && data.totalInvested >= 0 && data.totalInvested <= 100000000000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function requiredSimulationKeys() {
+      return [
+        'userId',
+        'title',
+        'initialAmount',
+        'monthlyContribution',
+        'termValue',
+        'termUnit',
+        'selicRate',
+        'cdiRate',
+        'ipcaRate',
+        'trRate',
+        'cdbCdiPercent',
+        'cdbPrefixedRate',
+        'cdbIpcaSpread',
+        'lciLcaCdiPercent',
+        'criCraIpcaSpread',
+        'tesouroSelicSpread',
+        'tesouroPrefixedRate',
+        'tesouroIpcaSpread',
+        'fundoDiAdminFee',
+        'b3CustodyFee',
+        'bestAssetName',
+        'bestNetAmount',
+        'totalInvested',
+        'createdAt',
+        'updatedAt'
+      ];
+    }
+
+    function allowedSimulationKeys() {
+      return [
+        'userId',
+        'title',
+        'notes',
+        'initialAmount',
+        'monthlyContribution',
+        'termValue',
+        'termUnit',
+        'selicRate',
+        'cdiRate',
+        'ipcaRate',
+        'trRate',
+        'cdbCdiPercent',
+        'cdbPrefixedRate',
+        'cdbIpcaSpread',
+        'lciLcaCdiPercent',
+        'criCraIpcaSpread',
+        'tesouroSelicSpread',
+        'tesouroPrefixedRate',
+        'tesouroIpcaSpread',
+        'fundoDiAdminFee',
+        'b3CustodyFee',
+        'bestAssetName',
+        'bestNetAmount',
+        'totalInvested',
+        'createdAt',
+        'updatedAt'
+      ];
+    }
+
+    match /users/{userId}/simulations/{simulationId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(simulationId);
+      allow delete: if isOwner(userId) && isValidId(simulationId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(simulationId) &&
+                       incoming().keys().hasAll(requiredSimulationKeys()) &&
+                       incoming().keys().hasOnly(allowedSimulationKeys()) &&
+                       isValidSavedSimulation(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(simulationId) &&
+                       isValidSavedSimulation(incoming()) &&
+                       incoming().keys().hasOnly(allowedSimulationKeys()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action 1: Rename / update notes
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'notes', 'updatedAt']) ||
+                         // Action 2: Re-save full simulation parameters and summary
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'notes', 'initialAmount', 'monthlyContribution',
+                           'termValue', 'termUnit', 'selicRate', 'cdiRate', 'ipcaRate', 'trRate',
+                           'cdbCdiPercent', 'cdbPrefixedRate', 'cdbIpcaSpread',
+                           'lciLcaCdiPercent', 'criCraIpcaSpread',
+                           'tesouroSelicSpread', 'tesouroPrefixedRate', 'tesouroIpcaSpread',
+                           'fundoDiAdminFee', 'b3CustodyFee',
+                           'bestAssetName', 'bestNetAmount', 'totalInvested', 'updatedAt'
+                         ])
+                       );
+    }
+  }
+}

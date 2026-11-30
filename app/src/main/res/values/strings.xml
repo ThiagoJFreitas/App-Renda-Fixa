@@ -1,0 +1,29 @@
+<resources>
+    <string name="app_name">Calculadora Renda Fixa</string>
+    <string name="tab_simulator">Simulador</string>
+    <string name="tab_charts">Gráficos</string>
+    <string name="tab_market">Taxas B3</string>
+    <string name="tab_saved">Salvos</string>
+    <string name="auth_title">Calculadora Renda Fixa</string>
+    <string name="auth_subtitle">Compare CDB, LCI/LCA, Tesouro Direto, CRI/CRA, Fundo DI e Poupança com taxas oficiais do mercado brasileiro.</string>
+    <string name="auth_sign_in_google">Entrar com Google</string>
+    <string name="auth_signing_in">Conectando à sua conta Google…</string>
+    <string name="auth_feature_rates">Taxas ao vivo do Banco Central (SGS) e Tesouro Direto (B3)</string>
+    <string name="auth_feature_charts">Gráficos interativos nominais e corrigidos pela inflação</string>
+    <string name="auth_feature_pdf">Exportação de relatório editorial completo em PDF</string>
+    <string name="auth_feature_cloud">Simulações sincronizadas na nuvem com sua conta Google</string>
+    <string name="action_refresh_rates">Atualizar taxas</string>
+    <string name="action_save_simulation">Salvar simulação</string>
+    <string name="action_export_pdf">Exportar PDF</string>
+    <string name="action_share_pdf">Compartilhar PDF</string>
+    <string name="action_save_pdf_device">Salvar no aparelho</string>
+    <string name="action_toggle_theme">Alternar tema claro/escuro</string>
+    <string name="action_sign_out">Sair da conta</string>
+    <string name="cd_back">Voltar</string>
+    <string name="cd_best_investment">Melhor investimento</string>
+    <string name="cd_expand_details">Expandir detalhes</string>
+    <string name="cd_collapse_details">Recolher detalhes</string>
+    <string name="cd_delete_simulation">Excluir simulação</string>
+    <string name="cd_edit_simulation">Renomear simulação</string>
+    <string name="cd_apply_bond">Aplicar título no simulador</string>
+</resources>
