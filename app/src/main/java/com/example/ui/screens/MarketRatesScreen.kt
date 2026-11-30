@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.domain.engine.FixedIncomeCalculator
@@ -332,17 +333,23 @@ private fun MacroRateCard(
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelLarge,
-                color = if (highlight) cs.onPrimaryContainer else cs.onSurface
+                color = if (highlight) cs.onPrimaryContainer else cs.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = value,
                 style = NumberLargeStyle,
-                color = if (highlight) cs.onPrimaryContainer else cs.primary
+                color = if (highlight) cs.onPrimaryContainer else cs.primary,
+                maxLines = 1,
+                softWrap = false
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.labelSmall,
-                color = if (highlight) cs.onPrimaryContainer.copy(alpha = 0.8f) else cs.onSurfaceVariant
+                color = if (highlight) cs.onPrimaryContainer.copy(alpha = 0.8f) else cs.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

@@ -7,7 +7,10 @@ import com.example.data.firestore.SavedSimulation
 import com.example.data.firestore.SavedSimulationRepository
 import com.example.data.repository.MarketRatesRepository
 import com.example.domain.engine.FixedIncomeCalculator
+import com.example.domain.engine.PassiveIncomeCalculator
 import com.example.domain.model.MarketSnapshot
+import com.example.domain.model.PassiveIncomeComparison
+import com.example.domain.model.PassiveIncomeItem
 import com.example.domain.model.SimulationComparison
 import com.example.domain.model.SimulationInput
 import com.example.domain.model.TermUnit
@@ -22,6 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -75,6 +79,32 @@ class RendaFixaViewModel(
 
     private val _showRealValues = MutableStateFlow(false)
     val showRealValues: StateFlow<Boolean> = _showRealValues.asStateFlow()
+
+    private val _targetMonthlyIncome = MutableStateFlow(5000.0)
+    val targetMonthlyIncome: StateFlow<Double> = _targetMonthlyIncome.asStateFlow()
+
+    private val _preservePurchasingPower = MutableStateFlow(true)
+    val preservePurchasingPower: StateFlow<Boolean> = _preservePurchasingPower.asStateFlow()
+
+    val passiveIncomeComparison: StateFlow<PassiveIncomeComparison> = combine(
+        _input,
+        _targetMonthlyIncome,
+        _preservePurchasingPower
+    ) { simInput, targetIncome, preserveReal ->
+        PassiveIncomeCalculator.calculate(
+            rawInput = simInput,
+            targetMonthlyIncome = targetIncome,
+            preservePurchasingPower = preserveReal
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+        initialValue = PassiveIncomeCalculator.calculate(
+            rawInput = SimulationInput(),
+            targetMonthlyIncome = 5000.0,
+            preservePurchasingPower = true
+        )
+    )
 
     private val _activeSimulationTitle = MutableStateFlow("Simulação Atual")
     val activeSimulationTitle: StateFlow<String> = _activeSimulationTitle.asStateFlow()
@@ -223,6 +253,29 @@ class RendaFixaViewModel(
 
     fun setShowRealValues(real: Boolean) {
         _showRealValues.value = real
+    }
+
+    fun updateTargetMonthlyIncome(amount: Double) {
+        _targetMonthlyIncome.value = amount.coerceIn(0.0, 100_000_000.0)
+    }
+
+    fun setPreservePurchasingPower(preserve: Boolean) {
+        _preservePurchasingPower.value = preserve
+    }
+
+    fun simulateRequiredCapital(item: PassiveIncomeItem) {
+        val capital = item.requiredCapitalActive ?: return
+        val roundedCapital = capital.roundToInt().toDouble()
+        _input.update { current ->
+            current.copy(
+                initialAmount = roundedCapital,
+                monthlyContribution = 0.0,
+                termValue = 12,
+                termUnit = TermUnit.MONTHS
+            )
+        }
+        _activeSimulationTitle.value = "Viver de Renda (${item.shortName})"
+        _snackbarMessages.tryEmit("Patrimônio de ${item.shortName} aplicado ao Simulador (12 meses).")
     }
 
     fun saveCurrentSimulation(title: String, notes: String?, onDone: (Boolean) -> Unit = {}) {

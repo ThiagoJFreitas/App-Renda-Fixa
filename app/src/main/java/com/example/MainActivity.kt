@@ -11,11 +11,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.example.ui.AppNavigation
 import com.example.ui.theme.RendaFixaTheme
+import com.google.android.gms.ads.MobileAds
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        runCatching { MobileAds.initialize(this) {} }
         setContent {
             val systemDark = isSystemInDarkTheme()
             var darkThemeOverride by rememberSaveable { mutableStateOf<Boolean?>(null) }

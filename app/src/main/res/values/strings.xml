@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">Calculadora Renda Fixa</string>
     <string name="tab_simulator">Simulador</string>
+    <string name="tab_passive_income">Renda</string>
     <string name="tab_charts">Gráficos</string>
     <string name="tab_market">Taxas B3</string>
     <string name="tab_saved">Salvos</string>
@@ -26,4 +27,11 @@
     <string name="cd_delete_simulation">Excluir simulação</string>
     <string name="cd_edit_simulation">Renomear simulação</string>
     <string name="cd_apply_bond">Aplicar título no simulador</string>
+    <string name="action_remove_ads">Remover anúncios</string>
+    <string name="ad_label">Anúncio</string>
+    <!-- Substitua pelos IDs reais do seu aplicativo no Google AdMob antes de publicar em produção -->
+    <string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
+    <string name="admob_banner_top_unit_id" translatable="false">ca-app-pub-3940256099942544/6300978111</string>
+    <string name="admob_banner_bottom_unit_id" translatable="false">ca-app-pub-3940256099942544/6300978111</string>
+    <string name="admob_interstitial_unit_id" translatable="false">ca-app-pub-3940256099942544/1033173712</string>
 </resources>

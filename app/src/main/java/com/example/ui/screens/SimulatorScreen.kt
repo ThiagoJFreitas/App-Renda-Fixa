@@ -24,11 +24,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BookmarkAdd
+import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -54,16 +56,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import com.example.R
 import com.example.domain.format.BrFormatters
 import com.example.domain.model.InvestmentResult
@@ -91,16 +96,21 @@ fun SimulatorScreen(
     onOpenSaveDialog: () -> Unit,
     onOpenExportPdf: () -> Unit,
     onOpenCharts: () -> Unit,
+    onRunSimulation: (onComplete: () -> Unit) -> Unit = { it() },
     modifier: Modifier = Modifier
 ) {
     var ratesExpanded by remember { mutableStateOf(false) }
     var expandedAssetIds by remember { mutableStateOf(setOf<String>()) }
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
 
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 760.dp),
@@ -122,7 +132,15 @@ fun SimulatorScreen(
                     ratesExpanded = ratesExpanded,
                     onToggleRates = { ratesExpanded = !ratesExpanded },
                     onUpdateInput = onUpdateInput,
-                    onApplyQuickTerm = onApplyQuickTerm
+                    onApplyQuickTerm = onApplyQuickTerm,
+                    onRunSimulation = {
+                        focusManager.clearFocus()
+                        onRunSimulation {
+                            scope.launch {
+                                listState.animateScrollToItem(2)
+                            }
+                        }
+                    }
                 )
             }
 
@@ -298,7 +316,8 @@ private fun SimulationInputCard(
     ratesExpanded: Boolean,
     onToggleRates: () -> Unit,
     onUpdateInput: ((SimulationInput) -> SimulationInput) -> Unit,
-    onApplyQuickTerm: (Int, TermUnit) -> Unit
+    onApplyQuickTerm: (Int, TermUnit) -> Unit,
+    onRunSimulation: () -> Unit
 ) {
     Surface(
         shape = RoundedCornerShape(20.dp),
@@ -578,6 +597,23 @@ private fun SimulationInputCard(
                         )
                     }
                 }
+            }
+
+            Button(
+                onClick = onRunSimulation,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("run_simulation_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Calculate,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text("Simular e Ver Melhor Investimento", maxLines = 1)
             }
         }
     }

@@ -354,7 +354,9 @@ private fun SavedSimulationCard(
                     Text(
                         text = BrFormatters.currency(simulation.bestNetAmount),
                         style = NumberLargeStyle,
-                        color = cs.onPrimaryContainer
+                        color = cs.onPrimaryContainer,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }

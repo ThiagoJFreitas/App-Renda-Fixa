@@ -8,118 +8,117 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.R
 
-val EditorialSerifFamily = FontFamily(
-    Font(R.font.newsreader, FontWeight.Normal),
-    Font(R.font.newsreader, FontWeight.Medium),
-    Font(R.font.newsreader, FontWeight.SemiBold),
-    Font(R.font.newsreader, FontWeight.Bold)
-)
-
-val UiSansFamily = FontFamily(
-    Font(R.font.plus_jakarta_sans, FontWeight.Normal),
-    Font(R.font.plus_jakarta_sans, FontWeight.Medium),
-    Font(R.font.plus_jakarta_sans, FontWeight.SemiBold),
-    Font(R.font.plus_jakarta_sans, FontWeight.Bold)
-)
-
-val TabularMonoFamily = FontFamily(
-    Font(R.font.jetbrains_mono, FontWeight.Normal),
-    Font(R.font.jetbrains_mono, FontWeight.Medium),
-    Font(R.font.jetbrains_mono, FontWeight.SemiBold),
-    Font(R.font.jetbrains_mono, FontWeight.Bold)
+// Arimo is Google Fonts' metrically identical open-source Arial equivalent.
+// Declaring only FontWeight.Normal allows Compose/Android to synthesize Bold and SemiBold cleanly.
+val ArialFontFamily = FontFamily(
+    Font(R.font.arimo, FontWeight.Normal)
 )
 
 val Typography = Typography(
-    displaySmall = TextStyle(
-        fontFamily = EditorialSerifFamily,
+    displayLarge = TextStyle(
+        fontFamily = ArialFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 32.sp,
-        lineHeight = 38.sp,
-        letterSpacing = (-0.5).sp
+        fontSize = 44.sp,
+        lineHeight = 52.sp,
+        letterSpacing = (-0.25).sp
     ),
-    headlineLarge = TextStyle(
-        fontFamily = EditorialSerifFamily,
+    displayMedium = TextStyle(
+        fontFamily = ArialFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 36.sp,
+        lineHeight = 42.sp,
+        letterSpacing = (-0.25).sp
+    ),
+    displaySmall = TextStyle(
+        fontFamily = ArialFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 28.sp,
         lineHeight = 34.sp,
         letterSpacing = (-0.25).sp
     ),
+    headlineLarge = TextStyle(
+        fontFamily = ArialFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 25.sp,
+        lineHeight = 31.sp,
+        letterSpacing = (-0.2).sp
+    ),
     headlineMedium = TextStyle(
-        fontFamily = EditorialSerifFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 23.sp,
-        lineHeight = 29.sp,
+        fontFamily = ArialFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 21.sp,
+        lineHeight = 27.sp,
         letterSpacing = 0.sp
     ),
     headlineSmall = TextStyle(
-        fontFamily = EditorialSerifFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 20.sp,
-        lineHeight = 26.sp
+        fontFamily = ArialFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 19.sp,
+        lineHeight = 25.sp
     ),
     titleLarge = TextStyle(
-        fontFamily = UiSansFamily,
+        fontFamily = ArialFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 18.sp,
-        lineHeight = 24.sp
+        fontSize = 17.sp,
+        lineHeight = 23.sp
     ),
     titleMedium = TextStyle(
-        fontFamily = UiSansFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = ArialFontFamily,
+        fontWeight = FontWeight.Bold,
         fontSize = 15.sp,
         lineHeight = 21.sp,
-        letterSpacing = 0.1.sp
+        letterSpacing = 0.sp
     ),
     titleSmall = TextStyle(
-        fontFamily = UiSansFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = ArialFontFamily,
+        fontWeight = FontWeight.Bold,
         fontSize = 13.sp,
         lineHeight = 18.sp,
-        letterSpacing = 0.1.sp
+        letterSpacing = 0.sp
     ),
     bodyLarge = TextStyle(
-        fontFamily = UiSansFamily,
+        fontFamily = ArialFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 15.sp,
         lineHeight = 22.sp
     ),
     bodyMedium = TextStyle(
-        fontFamily = UiSansFamily,
+        fontFamily = ArialFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 13.sp,
         lineHeight = 19.sp
     ),
     bodySmall = TextStyle(
-        fontFamily = UiSansFamily,
+        fontFamily = ArialFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 16.sp
     ),
     labelLarge = TextStyle(
-        fontFamily = UiSansFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = ArialFontFamily,
+        fontWeight = FontWeight.Bold,
         fontSize = 13.sp,
         lineHeight = 18.sp,
-        letterSpacing = 0.1.sp
+        letterSpacing = 0.sp
     ),
     labelMedium = TextStyle(
-        fontFamily = UiSansFamily,
-        fontWeight = FontWeight.Medium,
+        fontFamily = ArialFontFamily,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 11.sp,
         lineHeight = 15.sp,
-        letterSpacing = 0.3.sp
+        letterSpacing = 0.2.sp
     ),
     labelSmall = TextStyle(
-        fontFamily = UiSansFamily,
+        fontFamily = ArialFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 10.sp,
         lineHeight = 14.sp,
-        letterSpacing = 0.4.sp
+        letterSpacing = 0.2.sp
     )
 )
 
 val NumberHeroStyle = TextStyle(
-    fontFamily = TabularMonoFamily,
+    fontFamily = ArialFontFamily,
     fontWeight = FontWeight.Bold,
     fontSize = 28.sp,
     lineHeight = 34.sp,
@@ -127,23 +126,23 @@ val NumberHeroStyle = TextStyle(
 )
 
 val NumberLargeStyle = TextStyle(
-    fontFamily = TabularMonoFamily,
+    fontFamily = ArialFontFamily,
     fontWeight = FontWeight.Bold,
     fontSize = 18.sp,
-    lineHeight = 24.sp,
+    lineHeight = 23.sp,
     fontFeatureSettings = "tnum"
 )
 
 val NumberMediumStyle = TextStyle(
-    fontFamily = TabularMonoFamily,
-    fontWeight = FontWeight.SemiBold,
+    fontFamily = ArialFontFamily,
+    fontWeight = FontWeight.Bold,
     fontSize = 14.sp,
     lineHeight = 20.sp,
     fontFeatureSettings = "tnum"
 )
 
 val NumberSmallStyle = TextStyle(
-    fontFamily = TabularMonoFamily,
+    fontFamily = ArialFontFamily,
     fontWeight = FontWeight.Medium,
     fontSize = 12.sp,
     lineHeight = 16.sp,

@@ -10,6 +10,8 @@ import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import androidx.core.content.FileProvider
+import androidx.core.content.res.ResourcesCompat
+import com.example.R
 import com.example.domain.format.BrFormatters
 import com.example.domain.model.SimulationComparison
 import kotlinx.coroutines.Dispatchers
@@ -41,7 +43,7 @@ object PdfReportGenerator {
                 .take(40)
             val file = File(pdfDir, "${safeName}_${System.currentTimeMillis()}.pdf")
             FileOutputStream(file).use { out ->
-                renderPdf(out, reportTitle, comparison, marketSource)
+                renderPdf(context, out, reportTitle, comparison, marketSource)
             }
             Result.success(file)
         } catch (e: Exception) {
@@ -60,7 +62,7 @@ object PdfReportGenerator {
             val outputStream = context.contentResolver.openOutputStream(uri)
                 ?: throw IllegalStateException("Não foi possível abrir o arquivo selecionado.")
             outputStream.use { out ->
-                renderPdf(out, reportTitle, comparison, marketSource)
+                renderPdf(context, out, reportTitle, comparison, marketSource)
             }
             Result.success(Unit)
         } catch (e: Exception) {
@@ -77,7 +79,7 @@ object PdfReportGenerator {
         return Intent(Intent.ACTION_SEND).apply {
             type = "application/pdf"
             putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_SUBJECT, "Relatório Calculadora Renda Fixa — $title")
+            putExtra(Intent.EXTRA_SUBJECT, "Relatório Calculadora Renda Fixa: $title")
             putExtra(
                 Intent.EXTRA_TEXT,
                 "Confira a simulação comparativa de Renda Fixa gerada em PDF."
@@ -87,16 +89,19 @@ object PdfReportGenerator {
     }
 
     private fun renderPdf(
+        context: Context,
         outputStream: OutputStream,
         reportTitle: String,
         comparison: SimulationComparison,
         marketSource: String
     ) {
+        val baseFont = runCatching { ResourcesCompat.getFont(context, R.font.arimo) }
+            .getOrNull() ?: Typeface.SANS_SERIF
         val document = PdfDocument()
         try {
             val pageInfo = PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, 1).create()
             val page = document.startPage(pageInfo)
-            drawPage(page.canvas, reportTitle, comparison, marketSource)
+            drawPage(page.canvas, baseFont, reportTitle, comparison, marketSource)
             document.finishPage(page)
             document.writeTo(outputStream)
         } finally {
@@ -106,10 +111,15 @@ object PdfReportGenerator {
 
     private fun drawPage(
         canvas: Canvas,
+        baseFont: Typeface,
         reportTitle: String,
         comparison: SimulationComparison,
         marketSource: String
     ) {
+        val arialRegular = Typeface.create(baseFont, Typeface.NORMAL)
+        val arialBold = Typeface.create(baseFont, Typeface.BOLD)
+        val arialItalic = Typeface.create(baseFont, Typeface.ITALIC)
+
         val bgPaint = Paint().apply { color = Color.parseColor("#F8F7F4") }
         canvas.drawRect(0f, 0f, PAGE_WIDTH.toFloat(), PAGE_HEIGHT.toFloat(), bgPaint)
 
@@ -121,15 +131,15 @@ object PdfReportGenerator {
 
         val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
-            textSize = 18f
-            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+            textSize = 17f
+            typeface = arialBold
         }
         val subtitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#D1FAE5")
             textSize = 9.5f
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+            typeface = arialRegular
         }
-        canvas.drawText("Calculadora Renda Fixa — Relatório Comparativo", MARGIN, 34f, titlePaint)
+        canvas.drawText("Calculadora Renda Fixa: Relatório Comparativo", MARGIN, 34f, titlePaint)
         canvas.drawText(
             "${reportTitle.take(64)}  •  Gerado em ${BrFormatters.dateTime(Date())}",
             MARGIN,
@@ -159,33 +169,34 @@ object PdfReportGenerator {
         val badgeText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#B45309")
             textSize = 8.5f
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            typeface = arialBold
         }
         canvas.drawText("MELHOR INVESTIMENTO", MARGIN + 20f, y + 23.5f, badgeText)
 
         val winnerTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#111827")
-            textSize = 14f
-            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+            textSize = 13f
+            typeface = arialBold
         }
         val winnerValuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#065F46")
             textSize = 18f
-            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            typeface = arialBold
         }
         val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#4B5563")
             textSize = 8.5f
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+            typeface = arialRegular
         }
         val boldSmallPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#111827")
             textSize = 9.5f
-            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            typeface = arialBold
         }
 
         val winner = comparison.winner
-        canvas.drawText("${winner.name} (${winner.rateBadge})", MARGIN + 12f, y + 48f, winnerTitlePaint)
+        val winnerHeadline = "${winner.name} (${winner.rateBadge})".take(36)
+        canvas.drawText(winnerHeadline, MARGIN + 12f, y + 48f, winnerTitlePaint)
         canvas.drawText(BrFormatters.currency(winner.netAmount), MARGIN + 12f, y + 72f, winnerValuePaint)
 
         // Right side metrics in winner card
@@ -228,7 +239,7 @@ object PdfReportGenerator {
         val sectionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#111827")
             textSize = 12f
-            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+            typeface = arialBold
         }
         canvas.drawText("Comparativo de Valor Líquido Final", MARGIN, y, sectionPaint)
         y += 10f
@@ -246,12 +257,12 @@ object PdfReportGenerator {
         val barNamePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#111827")
             textSize = 8.2f
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            typeface = arialBold
         }
         val barValPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#374151")
             textSize = 8.2f
-            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            typeface = arialBold
         }
         val barFillWinner = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#065F46") }
         val barFillNormal = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#10B981") }
@@ -295,7 +306,7 @@ object PdfReportGenerator {
         val thPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             textSize = 8f
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            typeface = arialBold
         }
         val cols = floatArrayOf(
             MARGIN + 6f,
@@ -317,17 +328,17 @@ object PdfReportGenerator {
         val tdNamePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#111827")
             textSize = 8f
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            typeface = arialBold
         }
         val tdNumPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#1F2937")
-            textSize = 7.8f
-            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
+            textSize = 8f
+            typeface = arialRegular
         }
         val tdWinnerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#065F46")
-            textSize = 7.8f
-            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            textSize = 8f
+            typeface = arialBold
         }
 
         comparison.results.forEachIndexed { idx, res ->
@@ -373,7 +384,7 @@ object PdfReportGenerator {
         val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#6B7280")
             textSize = 7.5f
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.ITALIC)
+            typeface = arialItalic
         }
         canvas.drawText(
             "Simulação educativa estimada com tabela regressiva de IR (22,5% a 15%), IOF até 29 dias, custódia B3 e deflação pelo IPCA.",

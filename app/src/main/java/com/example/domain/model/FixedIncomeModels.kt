@@ -112,3 +112,35 @@ data class MarketSnapshot(
     val selicOverRate: Double? = null,
     val lastUpdatedMillis: Long? = null
 )
+
+data class PassiveIncomeItem(
+    val id: String,
+    val name: String,
+    val shortName: String,
+    val category: AssetCategory,
+    val rateBadge: String,
+    val taxExempt: Boolean,
+    val annualGrossRatePercent: Double,
+    val annualNetNominalRatePercent: Double,
+    val monthlyNetNominalRatePercent: Double,
+    val annualRealNetRatePercent: Double,
+    val monthlyRealNetRatePercent: Double,
+    val requiredCapitalActive: Double?,
+    val requiredCapitalReal: Double?,
+    val requiredCapitalNominal: Double?,
+    val monthlyInflationReinvestment: Double,
+    val monthlyTaxAndFeesEstimate: Double,
+    val estimatedMonthsToGoal: Int?,
+    val isSustainable: Boolean,
+    val colorIndex: Int
+)
+
+data class PassiveIncomeComparison(
+    val input: SimulationInput,
+    val targetMonthlyIncome: Double,
+    val preservePurchasingPower: Boolean,
+    val items: List<PassiveIncomeItem>,
+    val bestOption: PassiveIncomeItem?,
+    val poupancaOption: PassiveIncomeItem?,
+    val capitalSavedVsPoupanca: Double?
+)
