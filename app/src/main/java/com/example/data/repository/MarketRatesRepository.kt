@@ -6,9 +6,10 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.example.data.remote.BcbSgsApi
+import com.example.data.remote.BancoCentralRatesClient
 import com.example.data.remote.BrasilApiService
 import com.example.data.remote.TesouroDiretoApi
 import com.example.domain.model.MarketSnapshot
@@ -18,13 +19,21 @@ import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import org.json.JSONArray
 import org.json.JSONObject
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
+import java.io.BufferedReader
+import java.io.InputStreamReader
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -33,25 +42,25 @@ import kotlin.math.max
 
 private val Context.marketCacheStore: DataStore<Preferences> by preferencesDataStore(name = "market_rates_cache")
 
-class MarketRatesRepository(context: Context) {
+class MarketRatesRepository(
+    context: Context,
+    customBcbClient: BancoCentralRatesClient? = null
+) {
 
     private val appContext = context.applicationContext
 
     private val okHttpClient: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(10, TimeUnit.SECONDS)
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(25, TimeUnit.SECONDS)
+        .followRedirects(true)
         .build()
 
     private val moshi: Moshi = Moshi.Builder()
         .addLast(KotlinJsonAdapterFactory())
         .build()
 
-    private val bcbApi: BcbSgsApi = Retrofit.Builder()
-        .baseUrl("https://api.bcb.gov.br/")
-        .client(okHttpClient)
-        .addConverterFactory(MoshiConverterFactory.create(moshi))
-        .build()
-        .create(BcbSgsApi::class.java)
+    private val bcbRatesClient: BancoCentralRatesClient =
+        customBcbClient ?: BancoCentralRatesClient.create(baseClient = okHttpClient)
 
     private val brasilApi: BrasilApiService = Retrofit.Builder()
         .baseUrl("https://brasilapi.com.br/")
@@ -61,7 +70,7 @@ class MarketRatesRepository(context: Context) {
         .create(BrasilApiService::class.java)
 
     private val tesouroApi: TesouroDiretoApi = Retrofit.Builder()
-        .baseUrl("https://www.tesourodireto.com.br/")
+        .baseUrl("https://www.tesourotransparente.gov.br/")
         .client(okHttpClient)
         .build()
         .create(TesouroDiretoApi::class.java)
@@ -69,11 +78,13 @@ class MarketRatesRepository(context: Context) {
     suspend fun getCachedOrDefaultSnapshot(): MarketSnapshot = withContext(Dispatchers.IO) {
         val prefs = appContext.marketCacheStore.data.first()
         val selic = prefs[KEY_SELIC] ?: DEFAULT_SELIC
+        val selicOver = prefs[KEY_SELIC_OVER]
         val cdi = prefs[KEY_CDI] ?: DEFAULT_CDI
         val ipca = prefs[KEY_IPCA] ?: DEFAULT_IPCA
         val tr = prefs[KEY_TR] ?: DEFAULT_TR
         val refDate = prefs[KEY_REF_DATE] ?: "Referência de mercado"
         val source = prefs[KEY_SOURCE] ?: "Cache local"
+        val lastUpdated = prefs[KEY_LAST_UPDATED_MS]
         val cachedBondsJson = prefs[KEY_BONDS_JSON]
         val bonds = cachedBondsJson?.let { deserializeBonds(it) }?.takeIf { it.isNotEmpty() }
             ?: emptyList()
@@ -86,42 +97,47 @@ class MarketRatesRepository(context: Context) {
             referenceDate = refDate,
             sourceLabel = source,
             isLive = false,
-            treasuryBonds = bonds
+            treasuryBonds = bonds,
+            selicOverRate = selicOver,
+            lastUpdatedMillis = lastUpdated
         )
     }
+
+    /**
+     * Periodically polls real-time market rates (BCB SGS + Tesouro Direto) while collected.
+     */
+    fun observeLiveMarketRates(
+        pollIntervalMs: Long = BancoCentralRatesClient.DEFAULT_POLL_INTERVAL_MS
+    ): Flow<Result<MarketSnapshot>> = flow {
+        val safeInterval = pollIntervalMs.coerceAtLeast(60_000L)
+        while (currentCoroutineContext().isActive) {
+            emit(fetchLiveMarketRates())
+            delay(safeInterval)
+        }
+    }.flowOn(Dispatchers.IO)
 
     suspend fun fetchLiveMarketRates(): Result<MarketSnapshot> = withContext(Dispatchers.IO) {
         try {
             val snapshot = coroutineScope {
-                val bcbSelicDef = async { runCatching { bcbApi.getLatestSeries(432).lastOrNull() }.getOrNull() }
-                val bcbCdiDef = async { runCatching { bcbApi.getLatestSeries(4389).lastOrNull() }.getOrNull() }
-                val bcbIpcaDef = async { runCatching { bcbApi.getLatestSeries(13522).lastOrNull() }.getOrNull() }
-                val bcbTrDef = async { runCatching { bcbApi.getLatestSeries(226).lastOrNull() }.getOrNull() }
+                val bcbDef = async { bcbRatesClient.fetchRealTimeRates().getOrNull() }
                 val brasilApiDef = async { runCatching { brasilApi.getTaxas() }.getOrNull() }
-                val tesouroDef = async { runCatching { fetchTreasuryBonds() }.getOrNull().orEmpty() }
+                val tesouroDef = async { runCatching { fetchTreasuryBondsResilient() }.getOrNull() }
 
-                val bcbSelic = bcbSelicDef.await()
-                val bcbCdi = bcbCdiDef.await()
-                val bcbIpca = bcbIpcaDef.await()
-                val bcbTr = bcbTrDef.await()
+                val bcbSnapshot = bcbDef.await()
                 val brasilTaxas = brasilApiDef.await().orEmpty()
-                val bonds = tesouroDef.await()
+                val bondsResult = tesouroDef.await()
+                val bonds = bondsResult?.first.orEmpty()
+                val bondsSource = bondsResult?.second
 
                 val brasilMap = brasilTaxas.associateBy { it.nome.uppercase(Locale.US) }
 
-                val selicVal = bcbSelic?.valor?.replace(",", ".")?.toDoubleOrNull()
-                    ?: brasilMap["SELIC"]?.valor
-                val cdiVal = bcbCdi?.valor?.replace(",", ".")?.toDoubleOrNull()
-                    ?: brasilMap["CDI"]?.valor
-                val ipcaVal = bcbIpca?.valor?.replace(",", ".")?.toDoubleOrNull()
-                    ?: brasilMap["IPCA"]?.valor
-                val trDailyPercent = bcbTr?.valor?.replace(",", ".")?.toDoubleOrNull()
-                // BCB series 226 is monthly/period TR %; annualize conservatively if small monthly value
-                val trVal = trDailyPercent?.let { raw ->
-                    if (raw in 0.0..0.5) (raw * 12.0).coerceIn(0.0, 6.0) else raw.coerceIn(0.0, 10.0)
-                }
+                val selicVal = bcbSnapshot?.selicMeta?.value ?: brasilMap["SELIC"]?.valor
+                val selicOverVal = bcbSnapshot?.selicOver?.value
+                val cdiVal = bcbSnapshot?.cdiAnnual?.value ?: brasilMap["CDI"]?.valor
+                val ipcaVal = bcbSnapshot?.ipca12m?.value ?: brasilMap["IPCA"]?.valor
+                val trVal = bcbSnapshot?.trAnnualized?.value
 
-                val hasBcb = bcbSelic != null || bcbCdi != null || bcbIpca != null
+                val hasBcb = bcbSnapshot?.hasAnyRate == true
                 val hasBrasil = brasilTaxas.isNotEmpty()
                 val hasAnyLive = hasBcb || hasBrasil || bonds.isNotEmpty()
 
@@ -133,11 +149,10 @@ class MarketRatesRepository(context: Context) {
                 val sources = buildList {
                     if (hasBcb) add("Banco Central (SGS)")
                     if (!hasBcb && hasBrasil) add("BrasilAPI")
-                    if (bonds.isNotEmpty()) add("Tesouro Direto / B3")
+                    if (bonds.isNotEmpty() && !bondsSource.isNullOrBlank()) add(bondsSource)
                 }
 
-                val refDate = bcbCdi?.data?.takeIf { it.isNotBlank() }
-                    ?: bcbSelic?.data?.takeIf { it.isNotBlank() }
+                val refDate = bcbSnapshot?.latestReferenceDate
                     ?: SimpleDateFormat("dd/MM/yyyy", Locale("pt", "BR")).format(Date())
 
                 MarketSnapshot(
@@ -148,7 +163,9 @@ class MarketRatesRepository(context: Context) {
                     referenceDate = refDate,
                     sourceLabel = sources.joinToString(" + "),
                     isLive = true,
-                    treasuryBonds = if (bonds.isNotEmpty()) bonds else cached.treasuryBonds
+                    treasuryBonds = if (bonds.isNotEmpty()) bonds else cached.treasuryBonds,
+                    selicOverRate = selicOverVal ?: cached.selicOverRate,
+                    lastUpdatedMillis = bcbSnapshot?.fetchedAtMillis ?: System.currentTimeMillis()
                 )
             }
 
@@ -160,78 +177,63 @@ class MarketRatesRepository(context: Context) {
         }
     }
 
-    private suspend fun fetchTreasuryBonds(): List<TreasuryBondItem> {
-        val response = tesouroApi.getTreasuryBondsRaw()
-        if (!response.isSuccessful) return emptyList()
-        val body = response.body()?.string() ?: return emptyList()
-        val root = JSONObject(body)
-        val inner = root.optJSONObject("response") ?: root
-        val list = inner.optJSONArray("TrsrBdTradgList") ?: return emptyList()
-
-        val nowMs = System.currentTimeMillis()
-        val isoParser = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-        val brFormat = SimpleDateFormat("dd/MM/yyyy", Locale("pt", "BR"))
-
-        val parsed = mutableListOf<TreasuryBondItem>()
-        for (i in 0 until list.length()) {
-            val wrapper = list.optJSONObject(i) ?: continue
-            val bd = wrapper.optJSONObject("TrsrBd") ?: continue
-            val buyRate = bd.optDouble("anulInvstmtRate", 0.0)
-            val minInvest = bd.optDouble("minInvstmtAmt", 0.0)
-            val unitVal = bd.optDouble("untrInvstmtVal", 0.0)
-            // Skip bonds currently unavailable for purchase
-            if (buyRate <= 0.0 && minInvest <= 0.0) continue
-
-            val name = bd.optString("nm", "").trim()
-            if (name.isBlank()) continue
-            val code = bd.optString("cd", i.toString())
-            val rawDate = bd.optString("mtrtyDt", "").take(10)
-            val parsedDate = runCatching { isoParser.parse(rawDate) }.getOrNull()
-            val years = if (parsedDate != null) {
-                max(0.25, (parsedDate.time - nowMs) / (1000.0 * 60 * 60 * 24 * 365.25))
-            } else {
-                3.0
+    /**
+     * Multi-tier resilient Tesouro Direto fetcher:
+     * 1. Fast JSON mirror of B3 treasurybondsinfo.json (avoids Cloudflare 403 on mobile clients)
+     * 2. Official Tesouro Transparente CKAN CSV streamed line-by-line (zero 403, official gov open data)
+     * 3. Direct B3 Tesouro Direto JSON with full browser headers
+     */
+    private suspend fun fetchTreasuryBondsResilient(): Pair<List<TreasuryBondItem>, String>? {
+        // Tier 1: Fast community mirror of official B3 JSON
+        runCatching {
+            val resp = tesouroApi.getJsonUrl(URL_TESOURO_MIRROR_JSON)
+            if (resp.isSuccessful) {
+                val body = resp.body()?.string()
+                if (!body.isNullOrBlank()) {
+                    val parsed = parseTreasuryBondsJson(body)
+                    if (parsed.isNotEmpty()) return parsed to "Tesouro Direto / B3"
+                }
             }
-            val displayDate = parsedDate?.let { brFormat.format(it) } ?: rawDate
+        }.onFailure { Log.w(TAG, "Tier 1 Tesouro mirror failed: ${it.message}") }
 
-            val category = when {
-                name.contains("Selic", ignoreCase = true) -> "Tesouro Selic"
-                name.contains("IPCA", ignoreCase = true) || name.contains("Renda+", ignoreCase = true) || name.contains("Educa+", ignoreCase = true) -> "Tesouro IPCA+"
-                else -> "Tesouro Prefixado"
+        // Tier 2: Official Tesouro Transparente CKAN Open Data CSV (streamed line-by-line)
+        runCatching {
+            val resp = tesouroApi.streamCsvUrl(URL_TESOURO_TRANSPARENTE_CSV)
+            if (resp.isSuccessful) {
+                resp.body()?.byteStream()?.use { stream ->
+                    BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { reader ->
+                        val parsed = parseTesouroTransparenteCsv(reader)
+                        if (parsed.isNotEmpty()) return parsed to "Tesouro Transparente (Gov.br)"
+                    }
+                }
             }
+        }.onFailure { Log.w(TAG, "Tier 2 Tesouro Transparente CSV failed: ${it.message}") }
 
-            val rateFormatted = String.format(Locale("pt", "BR"), "%.2f%%", buyRate)
-            val rateDisplay = when (category) {
-                "Tesouro Selic" -> "SELIC + $rateFormatted"
-                "Tesouro IPCA+" -> "IPCA + $rateFormatted"
-                else -> "$rateFormatted a.a."
+        // Tier 3: Direct official Tesouro Direto B3 JSON
+        runCatching {
+            val resp = tesouroApi.getJsonUrl(URL_TESOURO_DIRECT_JSON)
+            if (resp.isSuccessful) {
+                val body = resp.body()?.string()
+                if (!body.isNullOrBlank()) {
+                    val parsed = parseTreasuryBondsJson(body)
+                    if (parsed.isNotEmpty()) return parsed to "Tesouro Direto / B3"
+                }
             }
+        }.onFailure { Log.w(TAG, "Tier 3 direct Tesouro JSON failed: ${it.message}") }
 
-            parsed.add(
-                TreasuryBondItem(
-                    code = code,
-                    name = name,
-                    category = category,
-                    annualBuyRate = buyRate,
-                    rateDisplay = rateDisplay,
-                    maturityDate = displayDate,
-                    maturityYears = years,
-                    minInvestment = minInvest,
-                    unitPrice = unitVal
-                )
-            )
-        }
-        return parsed.sortedBy { it.maturityYears }
+        return null
     }
 
     private suspend fun persistSnapshot(snapshot: MarketSnapshot) {
         appContext.marketCacheStore.edit { prefs ->
             prefs[KEY_SELIC] = snapshot.selicRate
+            snapshot.selicOverRate?.let { prefs[KEY_SELIC_OVER] = it }
             prefs[KEY_CDI] = snapshot.cdiRate
             prefs[KEY_IPCA] = snapshot.ipcaRate
             prefs[KEY_TR] = snapshot.trRate
             prefs[KEY_REF_DATE] = snapshot.referenceDate
             prefs[KEY_SOURCE] = snapshot.sourceLabel
+            snapshot.lastUpdatedMillis?.let { prefs[KEY_LAST_UPDATED_MS] = it }
             if (snapshot.treasuryBonds.isNotEmpty()) {
                 prefs[KEY_BONDS_JSON] = serializeBonds(snapshot.treasuryBonds)
             }
@@ -284,17 +286,202 @@ class MarketRatesRepository(context: Context) {
 
     companion object {
         private const val TAG = "MarketRatesRepo"
-        private const val DEFAULT_SELIC = 14.25
-        private const val DEFAULT_CDI = 14.15
-        private const val DEFAULT_IPCA = 4.50
-        private const val DEFAULT_TR = 0.90
+        private const val DEFAULT_SELIC = 13.75
+        private const val DEFAULT_CDI = 13.65
+        private const val DEFAULT_IPCA = 4.63
+        private const val DEFAULT_TR = 1.73
+
+        private const val URL_TESOURO_MIRROR_JSON = "https://api.radaropcoes.com/bonds.json"
+        private const val URL_TESOURO_TRANSPARENTE_CSV =
+            "https://www.tesourotransparente.gov.br/ckan/dataset/df56aa42-484a-4a59-8184-7676580c81e3/resource/796d2059-14e9-44e3-80c9-2d9e30b405c1/download/precotaxatesourodireto.csv"
+        private const val URL_TESOURO_DIRECT_JSON =
+            "https://www.tesourodireto.com.br/json/br/com/b3/tesourodireto/service/api/treasurybondsinfo.json"
 
         private val KEY_SELIC = doublePreferencesKey("selic")
+        private val KEY_SELIC_OVER = doublePreferencesKey("selic_over")
         private val KEY_CDI = doublePreferencesKey("cdi")
         private val KEY_IPCA = doublePreferencesKey("ipca")
         private val KEY_TR = doublePreferencesKey("tr")
         private val KEY_REF_DATE = stringPreferencesKey("ref_date")
         private val KEY_SOURCE = stringPreferencesKey("source")
+        private val KEY_LAST_UPDATED_MS = longPreferencesKey("last_updated_ms")
         private val KEY_BONDS_JSON = stringPreferencesKey("bonds_json")
+
+        internal fun parseTreasuryBondsJson(
+            body: String,
+            nowMs: Long = System.currentTimeMillis()
+        ): List<TreasuryBondItem> {
+            val root = JSONObject(body)
+            val inner = root.optJSONObject("response") ?: root
+            val list = inner.optJSONArray("TrsrBdTradgList") ?: return emptyList()
+
+            val isoParser = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            val brFormat = SimpleDateFormat("dd/MM/yyyy", Locale("pt", "BR"))
+
+            val parsed = mutableListOf<TreasuryBondItem>()
+            for (i in 0 until list.length()) {
+                val wrapper = list.optJSONObject(i) ?: continue
+                val bd = wrapper.optJSONObject("TrsrBd") ?: continue
+                val buyRate = bd.optDouble("anulInvstmtRate", 0.0)
+                val minInvest = bd.optDouble("minInvstmtAmt", 0.0)
+                val unitVal = bd.optDouble("untrInvstmtVal", 0.0)
+                if (buyRate <= 0.0 && minInvest <= 0.0) continue
+
+                val name = bd.optString("nm", "").trim()
+                if (name.isBlank()) continue
+                val code = bd.optString("cd", i.toString())
+                val rawDate = bd.optString("mtrtyDt", "").take(10)
+                val parsedDate = runCatching { isoParser.parse(rawDate) }.getOrNull()
+                if (parsedDate != null && parsedDate.time <= nowMs) continue
+
+                val years = if (parsedDate != null) {
+                    max(0.25, (parsedDate.time - nowMs) / (1000.0 * 60 * 60 * 24 * 365.25))
+                } else {
+                    3.0
+                }
+                val displayDate = parsedDate?.let { brFormat.format(it) } ?: rawDate
+                val category = classifyBondCategory(name)
+
+                parsed.add(
+                    TreasuryBondItem(
+                        code = code,
+                        name = name,
+                        category = category,
+                        annualBuyRate = buyRate,
+                        rateDisplay = formatBondRateDisplay(category, buyRate),
+                        maturityDate = displayDate,
+                        maturityYears = years,
+                        minInvestment = minInvest,
+                        unitPrice = unitVal
+                    )
+                )
+            }
+            return parsed.sortedBy { it.maturityYears }
+        }
+
+        internal fun parseTesouroTransparenteCsv(
+            reader: BufferedReader,
+            nowMs: Long = System.currentTimeMillis()
+        ): List<TreasuryBondItem> {
+            val headerLine = reader.readLine() ?: return emptyList()
+            val delimiter = if (headerLine.contains(';')) ';' else ','
+            val brParser = SimpleDateFormat("dd/MM/yyyy", Locale("pt", "BR")).apply { isLenient = false }
+            val isoParser = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }
+            val brFormat = SimpleDateFormat("dd/MM/yyyy", Locale("pt", "BR"))
+
+            data class CsvBondRow(
+                val tipo: String,
+                val maturityStr: String,
+                val maturityMs: Long,
+                val baseDateMs: Long,
+                val buyRate: Double,
+                val buyPu: Double
+            )
+
+            var latestBaseDateMs = 0L
+            val latestByBond = HashMap<String, CsvBondRow>(64)
+
+            while (true) {
+                val line = reader.readLine() ?: break
+                if (line.isBlank()) continue
+                val parts = line.split(delimiter)
+                if (parts.size < 6) continue
+
+                val tipo = parts[0].trim().removeSurrounding("\"")
+                val vencRaw = parts[1].trim().removeSurrounding("\"")
+                val baseRaw = parts[2].trim().removeSurrounding("\"")
+                val taxaCompra = parseBrDecimal(parts[3])
+                val puCompra = parseBrDecimal(parts[5])
+
+                if (tipo.isBlank() || taxaCompra <= 0.0) continue
+                val baseDate = parseDateFlexible(baseRaw, brParser, isoParser) ?: continue
+                val baseMs = baseDate.time
+                if (baseMs < latestBaseDateMs - 7L * 24L * 3600L * 1000L) continue
+
+                val vencDate = parseDateFlexible(vencRaw, brParser, isoParser) ?: continue
+                val vencMs = vencDate.time
+                if (vencMs <= nowMs) continue
+
+                if (baseMs > latestBaseDateMs) {
+                    latestBaseDateMs = baseMs
+                }
+
+                val key = "$tipo|$vencRaw"
+                val existing = latestByBond[key]
+                if (existing == null || baseMs >= existing.baseDateMs) {
+                    latestByBond[key] = CsvBondRow(
+                        tipo = tipo,
+                        maturityStr = brFormat.format(vencDate),
+                        maturityMs = vencMs,
+                        baseDateMs = baseMs,
+                        buyRate = taxaCompra,
+                        buyPu = puCompra
+                    )
+                }
+            }
+
+            if (latestBaseDateMs == 0L) return emptyList()
+
+            // Keep only bonds quoted on the latest available business day (within 2 days window)
+            val cutoffMs = latestBaseDateMs - 2L * 24L * 3600L * 1000L
+            return latestByBond.values
+                .filter { it.baseDateMs >= cutoffMs }
+                .map { row ->
+                    val yearSuffix = row.maturityStr.takeLast(4)
+                    val displayName = if (row.tipo.contains(yearSuffix)) row.tipo else "${row.tipo} $yearSuffix"
+                    val category = classifyBondCategory(row.tipo)
+                    val years = max(0.25, (row.maturityMs - nowMs) / (1000.0 * 60 * 60 * 24 * 365.25))
+                    val minInv = if (row.buyPu > 0.0) max(30.0, row.buyPu * 0.01) else 35.0
+                    TreasuryBondItem(
+                        code = "${category}_${row.maturityStr}".replace(Regex("[^a-zA-Z0-9_]"), "_"),
+                        name = displayName,
+                        category = category,
+                        annualBuyRate = row.buyRate,
+                        rateDisplay = formatBondRateDisplay(category, row.buyRate),
+                        maturityDate = row.maturityStr,
+                        maturityYears = years,
+                        minInvestment = minInv,
+                        unitPrice = row.buyPu
+                    )
+                }
+                .sortedBy { it.maturityYears }
+        }
+
+        private fun classifyBondCategory(name: String): String = when {
+            name.contains("Selic", ignoreCase = true) -> "Tesouro Selic"
+            name.contains("IPCA", ignoreCase = true) ||
+                name.contains("Renda+", ignoreCase = true) ||
+                name.contains("Educa+", ignoreCase = true) -> "Tesouro IPCA+"
+            else -> "Tesouro Prefixado"
+        }
+
+        private fun formatBondRateDisplay(category: String, buyRate: Double): String {
+            val rateFormatted = String.format(Locale("pt", "BR"), "%.2f%%", buyRate)
+            return when (category) {
+                "Tesouro Selic" -> "SELIC + $rateFormatted"
+                "Tesouro IPCA+" -> "IPCA + $rateFormatted"
+                else -> "$rateFormatted a.a."
+            }
+        }
+
+        private fun parseBrDecimal(raw: String): Double {
+            val clean = raw.trim().removeSurrounding("\"")
+            if (clean.isBlank()) return 0.0
+            val normalized = if (clean.contains(',') && clean.contains('.')) {
+                clean.replace(".", "").replace(",", ".")
+            } else {
+                clean.replace(",", ".")
+            }
+            return normalized.toDoubleOrNull() ?: 0.0
+        }
+
+        private fun parseDateFlexible(
+            raw: String,
+            brParser: SimpleDateFormat,
+            isoParser: SimpleDateFormat
+        ): Date? {
+            return runCatching { brParser.parse(raw) }.getOrNull()
+                ?: runCatching { isoParser.parse(raw.take(10)) }.getOrNull()
+        }
     }
 }

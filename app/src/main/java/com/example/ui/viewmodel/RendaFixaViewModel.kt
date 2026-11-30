@@ -107,9 +107,27 @@ class RendaFixaViewModel(
     private fun loadInitialMarketRates() {
         viewModelScope.launch {
             val cached = marketRatesRepository.getCachedOrDefaultSnapshot()
-            _marketState.update { it.copy(snapshot = cached) }
+            _marketState.update { it.copy(snapshot = cached, isRefreshing = true) }
             applySnapshotRates(cached)
-            refreshMarketRates(silent = true)
+
+            marketRatesRepository.observeLiveMarketRates().collect { result ->
+                result.fold(
+                    onSuccess = { live ->
+                        _marketState.update {
+                            it.copy(snapshot = live, isRefreshing = false, errorMessage = null)
+                        }
+                        applySnapshotRates(live)
+                    },
+                    onFailure = { err ->
+                        _marketState.update {
+                            it.copy(
+                                isRefreshing = false,
+                                errorMessage = err.message ?: "Falha ao atualizar taxas de mercado."
+                            )
+                        }
+                    }
+                )
+            }
         }
     }
 

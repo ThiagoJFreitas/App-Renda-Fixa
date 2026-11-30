@@ -108,5 +108,7 @@ data class MarketSnapshot(
     val referenceDate: String,
     val sourceLabel: String,
     val isLive: Boolean,
-    val treasuryBonds: List<TreasuryBondItem> = emptyList()
+    val treasuryBonds: List<TreasuryBondItem> = emptyList(),
+    val selicOverRate: Double? = null,
+    val lastUpdatedMillis: Long? = null
 )

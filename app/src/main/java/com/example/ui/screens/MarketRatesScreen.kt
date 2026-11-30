@@ -150,9 +150,12 @@ fun MarketRatesScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        val selicSubtitle = snapshot.selicOverRate?.let { over ->
+                            "Over ${BrFormatters.percent(over)} • BCB 432/1178"
+                        } ?: "Copom • BCB Série 432"
                         MacroRateCard(
                             title = "Taxa Selic Meta",
-                            subtitle = "Copom • BCB Série 432",
+                            subtitle = selicSubtitle,
                             value = BrFormatters.percent(snapshot.selicRate) + " a.a.",
                             highlight = true,
                             modifier = Modifier.weight(1f)
@@ -178,15 +181,22 @@ fun MarketRatesScreen(
                         )
                         MacroRateCard(
                             title = "Poupança Anual",
-                            subtitle = "TR ${BrFormatters.percent(snapshot.trRate)} • Isenta IR",
+                            subtitle = "TR ${BrFormatters.percent(snapshot.trRate)} • BCB 7811",
                             value = BrFormatters.percent(poupancaAnnual) + " a.a.",
                             highlight = false,
                             modifier = Modifier.weight(1f)
                         )
                     }
 
+                    val syncTimeSuffix = remember(snapshot.lastUpdatedMillis) {
+                        snapshot.lastUpdatedMillis?.let { ts ->
+                            val timeStr = java.text.SimpleDateFormat("HH:mm", java.util.Locale("pt", "BR"))
+                                .format(java.util.Date(ts))
+                            " • Atualizado às $timeStr"
+                        }.orEmpty()
+                    }
                     Text(
-                        text = "Fonte ativa: ${snapshot.sourceLabel} • Data de referência: ${snapshot.referenceDate}",
+                        text = "Fonte ativa: ${snapshot.sourceLabel} • Ref.: ${snapshot.referenceDate}$syncTimeSuffix",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -232,27 +242,51 @@ fun MarketRatesScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.AccountBalance,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(34.dp)
-                            )
-                            Text(
-                                text = "Títulos do Tesouro Direto indisponíveis no momento",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "A API pública do Tesouro Direto/B3 pode ficar em manutenção fora do horário de negociação. Você pode tentar atualizar ou editar as taxas livremente no Simulador.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            OutlinedButton(
-                                onClick = onRefreshRates,
-                                enabled = !marketState.isRefreshing
-                            ) {
-                                Text("Tentar novamente")
+                            if (marketState.isRefreshing) {
+                                CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.5.dp)
+                                Text(
+                                    text = "Buscando títulos públicos do Tesouro Nacional…",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            } else if (snapshot.treasuryBonds.isNotEmpty() && selectedCategory != "Todos") {
+                                Icon(
+                                    imageVector = Icons.Filled.AccountBalance,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(32.dp)
+                                )
+                                Text(
+                                    text = "Nenhum título disponível em $selectedCategory",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                OutlinedButton(onClick = { selectedCategory = "Todos" }) {
+                                    Text("Ver todos os títulos")
+                                }
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Filled.AccountBalance,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(34.dp)
+                                )
+                                Text(
+                                    text = "Títulos do Tesouro Direto indisponíveis no momento",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Não foi possível baixar a grade de títulos públicos agora. Toque abaixo para tentar novamente ou edite as taxas livremente no Simulador.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                OutlinedButton(
+                                    onClick = onRefreshRates,
+                                    enabled = !marketState.isRefreshing
+                                ) {
+                                    Text("Tentar novamente")
+                                }
                             }
                         }
                     }

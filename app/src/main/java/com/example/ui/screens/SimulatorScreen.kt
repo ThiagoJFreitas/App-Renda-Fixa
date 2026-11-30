@@ -10,6 +10,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -60,6 +62,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.domain.format.BrFormatters
@@ -792,6 +795,7 @@ private fun HeroStatBlock(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AssetRankingCard(
     rank: Int,
@@ -839,47 +843,62 @@ private fun AssetRankingCard(
                     )
                 }
 
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = result.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
-                            text = result.name,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = colorScheme.onSurface
+                            text = result.rateBadge,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.align(Alignment.CenterVertically)
                         )
                         if (result.taxExempt) {
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
-                                color = colorScheme.primaryContainer
+                                color = colorScheme.primaryContainer,
+                                modifier = Modifier.align(Alignment.CenterVertically)
                             ) {
                                 Text(
                                     text = "Isento IR",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = colorScheme.onPrimaryContainer,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
                         }
                     }
-                    Text(
-                        text = result.rateBadge,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colorScheme.onSurfaceVariant
-                    )
                 }
 
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = BrFormatters.currency(result.netAmount),
                         style = NumberLargeStyle,
-                        color = if (isWinner) colorScheme.primary else colorScheme.onSurface
+                        color = if (isWinner) colorScheme.primary else colorScheme.onSurface,
+                        maxLines = 1,
+                        softWrap = false
                     )
                     Text(
                         text = "Real ${BrFormatters.signedPercent(result.realNetReturnPercent)}",
                         style = NumberSmallStyle,
-                        color = if (result.realNetReturnPercent >= 0) colorScheme.primary else colorScheme.error
+                        color = if (result.realNetReturnPercent >= 0) colorScheme.primary else colorScheme.error,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
 
