@@ -9,15 +9,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.lifecycleScope
 import com.example.ui.AppNavigation
 import com.example.ui.theme.RendaFixaTheme
 import com.google.android.gms.ads.MobileAds
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        runCatching { MobileAds.initialize(this) {} }
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching { MobileAds.initialize(applicationContext) {} }
+        }
         setContent {
             val systemDark = isSystemInDarkTheme()
             var darkThemeOverride by rememberSaveable { mutableStateOf<Boolean?>(null) }

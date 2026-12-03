@@ -21,12 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ShowChart
-import androidx.compose.material.icons.filled.AccountBalance
-import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.TrendingUp
+import com.example.ui.theme.AppIcons
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -119,7 +114,7 @@ fun AuthScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.TrendingUp,
+                        imageVector = AppIcons.TrendingUp,
                         contentDescription = null,
                         tint = colorScheme.onPrimary,
                         modifier = Modifier.size(30.dp)
@@ -168,19 +163,19 @@ fun AuthScreen(
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     FeatureRow(
-                        icon = Icons.Filled.AccountBalance,
+                        icon = AppIcons.AccountBalance,
                         text = stringResource(R.string.auth_feature_rates)
                     )
                     FeatureRow(
-                        icon = Icons.AutoMirrored.Filled.ShowChart,
+                        icon = AppIcons.ShowChart,
                         text = stringResource(R.string.auth_feature_charts)
                     )
                     FeatureRow(
-                        icon = Icons.Filled.PictureAsPdf,
+                        icon = AppIcons.PictureAsPdf,
                         text = stringResource(R.string.auth_feature_pdf)
                     )
                     FeatureRow(
-                        icon = Icons.Filled.CloudDone,
+                        icon = AppIcons.CloudDone,
                         text = stringResource(R.string.auth_feature_cloud)
                     )
                 }

@@ -103,6 +103,7 @@ class RemoveAdsBillingManager(context: Context) {
                 .enableOneTimeProducts()
                 .build()
         )
+        .enableAutoServiceReconnection()
         .build()
 
     init {
@@ -162,9 +163,10 @@ class RemoveAdsBillingManager(context: Context) {
             .setProductList(listOf(product))
             .build()
 
-        billingClient.queryProductDetailsAsync(params) { billingResult, productDetailsList ->
+        billingClient.queryProductDetailsAsync(params) { billingResult, queryProductDetailsResult ->
             if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                val found = productDetailsList.firstOrNull { it.productId == PRODUCT_ID_REMOVE_ADS }
+                val found = queryProductDetailsResult.productDetailsList
+                    .firstOrNull { it.productId == PRODUCT_ID_REMOVE_ADS }
                 removeAdsProductDetails = found
                 val playPrice = found?.oneTimePurchaseOfferDetails?.formattedPrice
                     ?.takeIf { it.isNotBlank() }

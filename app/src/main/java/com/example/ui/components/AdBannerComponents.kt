@@ -16,11 +16,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Restore
-import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material.icons.filled.WorkspacePremium
+import com.example.ui.theme.AppIcons
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -185,7 +182,7 @@ fun RemoveAdsBottomSheet(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = if (billingState.isAdFree) Icons.Filled.Verified else Icons.Filled.WorkspacePremium,
+                        imageVector = if (billingState.isAdFree) AppIcons.Verified else AppIcons.WorkspacePremium,
                         contentDescription = null,
                         tint = cs.onPrimaryContainer
                     )
@@ -302,7 +299,7 @@ fun RemoveAdsBottomSheet(
                         Spacer(Modifier.width(10.dp))
                         Text("Abrindo Google Play…")
                     } else {
-                        Icon(Icons.Filled.Block, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(AppIcons.Block, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Remover anúncios por ${billingState.formattedPrice}")
                     }
@@ -317,7 +314,7 @@ fun RemoveAdsBottomSheet(
                         .height(48.dp)
                         .testTag("restore_remove_ads_purchase_button")
                 ) {
-                    Icon(Icons.Filled.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(AppIcons.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("Restaurar compra")
                 }

@@ -38,4 +38,30 @@ class MarketRatesParserTest {
         assertEquals(7.15, ipca.annualBuyRate, 0.001)
         assertTrue(ipca.name.contains("2035"))
     }
+
+    @Test
+    fun parsesDescendingGovBrCsvWithEarlyStop() {
+        val sb = StringBuilder()
+        sb.appendLine("Tipo Titulo;Data Vencimento;Data Base;Taxa Compra Manha;Taxa Venda Manha;PU Compra Manha;PU Venda Manha;PU Base Manha")
+        sb.appendLine("Tesouro Selic;01/03/2029;01/12/2026;0,06;0,07;20389,92;20374,91;20374,91")
+        sb.appendLine("Tesouro Prefixado;01/01/2028;01/12/2026;13,46;13,58;872,57;871,14;871,14")
+        sb.appendLine("Tesouro IPCA+;15/05/2035;01/12/2026;7,47;7,59;2612,38;2580,00;2580,00")
+        sb.appendLine("Tesouro IGPM+ com Juros Semestrais;01/01/2031;01/12/2026;7,59;7,71;8203,12;8150,00;8150,00")
+        // Add 60 older-day rows followed by a sentinel line that must never be reached
+        repeat(60) { idx ->
+            sb.appendLine("Tesouro Selic;01/03/2029;30/11/2026;0,05;0,06;20380,47;20365,46;20365,46")
+        }
+        sb.appendLine("Tesouro Prefixado;01/01/2039;01/12/2026;99,99;99,99;100,00;100,00;100,00")
+
+        val dec2026Ms = 1796200000000L
+        val bonds = MarketRatesRepository.parseTesouroTransparenteCsv(
+            BufferedReader(StringReader(sb.toString())),
+            nowMs = dec2026Ms
+        )
+
+        assertEquals(4, bonds.size)
+        assertTrue(bonds.none { it.annualBuyRate > 50.0 })
+        val igpm = bonds.first { it.category == "Tesouro IGP-M+" }
+        assertTrue(igpm.rateDisplay.startsWith("IGP-M +"))
+    }
 }

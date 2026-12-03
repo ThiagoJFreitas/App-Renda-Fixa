@@ -16,9 +16,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Share
+import com.example.ui.theme.AppIcons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -236,7 +235,7 @@ fun ExportPdfBottomSheet(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.PictureAsPdf,
+                        imageVector = AppIcons.PictureAsPdf,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onPrimaryContainer
                     )
@@ -285,7 +284,7 @@ fun ExportPdfBottomSheet(
                     .height(52.dp)
                     .testTag("export_pdf_save_button")
             ) {
-                Icon(Icons.Filled.Download, contentDescription = null)
+                Icon(AppIcons.Download, contentDescription = null)
                 Spacer(Modifier.width(10.dp))
                 Text("Salvar PDF no Aparelho")
             }

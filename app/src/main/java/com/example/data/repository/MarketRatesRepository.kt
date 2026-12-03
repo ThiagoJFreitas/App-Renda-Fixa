@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import retrofit2.Retrofit
@@ -178,51 +179,76 @@ class MarketRatesRepository(
     }
 
     /**
-     * Multi-tier resilient Tesouro Direto fetcher:
-     * 1. Fast JSON mirror of B3 treasurybondsinfo.json (avoids Cloudflare 403 on mobile clients)
-     * 2. Official Tesouro Transparente CKAN CSV streamed line-by-line (zero 403, official gov open data)
-     * 3. Direct B3 Tesouro Direto JSON with full browser headers
+     * Fast, resilient official Tesouro Direto fetcher:
+     * 1. Streams official Tesouro Transparente (Gov.br) CKAN CSV and stops immediately after the
+     *    latest business day (~6 KB in < 1s instead of downloading all 15 MB of 2004-present history).
+     * 2. If the direct CKAN resource ID ever rotates, queries CKAN package_show dynamically to
+     *    discover the current CSV resource URL and streams it with the same early-stop parser.
      */
     private suspend fun fetchTreasuryBondsResilient(): Pair<List<TreasuryBondItem>, String>? {
-        // Tier 1: Fast community mirror of official B3 JSON
-        runCatching {
-            val resp = tesouroApi.getJsonUrl(URL_TESOURO_MIRROR_JSON)
-            if (resp.isSuccessful) {
-                val body = resp.body()?.string()
-                if (!body.isNullOrBlank()) {
-                    val parsed = parseTreasuryBondsJson(body)
-                    if (parsed.isNotEmpty()) return parsed to "Tesouro Direto / B3"
-                }
-            }
-        }.onFailure { Log.w(TAG, "Tier 1 Tesouro mirror failed: ${it.message}") }
+        // Tier 1: Direct official Tesouro Transparente CSV with early-stop streaming
+        streamTesouroTransparenteCsv(URL_TESOURO_TRANSPARENTE_CSV)?.let { bonds ->
+            if (bonds.isNotEmpty()) return bonds to "Tesouro Transparente (Gov.br)"
+        }
 
-        // Tier 2: Official Tesouro Transparente CKAN Open Data CSV (streamed line-by-line)
-        runCatching {
-            val resp = tesouroApi.streamCsvUrl(URL_TESOURO_TRANSPARENTE_CSV)
-            if (resp.isSuccessful) {
-                resp.body()?.byteStream()?.use { stream ->
-                    BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { reader ->
-                        val parsed = parseTesouroTransparenteCsv(reader)
-                        if (parsed.isNotEmpty()) return parsed to "Tesouro Transparente (Gov.br)"
-                    }
-                }
+        // Tier 2: Dynamic CKAN metadata discovery in case the resource UUID changed
+        val discoveredCsvUrl = discoverCkanCsvUrl()
+        if (!discoveredCsvUrl.isNullOrBlank() && discoveredCsvUrl != URL_TESOURO_TRANSPARENTE_CSV) {
+            streamTesouroTransparenteCsv(discoveredCsvUrl)?.let { bonds ->
+                if (bonds.isNotEmpty()) return bonds to "Tesouro Transparente (Gov.br)"
             }
-        }.onFailure { Log.w(TAG, "Tier 2 Tesouro Transparente CSV failed: ${it.message}") }
-
-        // Tier 3: Direct official Tesouro Direto B3 JSON
-        runCatching {
-            val resp = tesouroApi.getJsonUrl(URL_TESOURO_DIRECT_JSON)
-            if (resp.isSuccessful) {
-                val body = resp.body()?.string()
-                if (!body.isNullOrBlank()) {
-                    val parsed = parseTreasuryBondsJson(body)
-                    if (parsed.isNotEmpty()) return parsed to "Tesouro Direto / B3"
-                }
-            }
-        }.onFailure { Log.w(TAG, "Tier 3 direct Tesouro JSON failed: ${it.message}") }
+        }
 
         return null
     }
+
+    private fun streamTesouroTransparenteCsv(url: String): List<TreasuryBondItem>? {
+        val request = Request.Builder()
+            .url(url)
+            .header("Accept", "text/csv, text/plain, */*")
+            .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36")
+            .build()
+        val call = okHttpClient.newCall(request)
+        return try {
+            call.execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    runCatching { Log.w(TAG, "Tesouro CSV HTTP ${resp.code} for $url") }
+                    return null
+                }
+                val body = resp.body ?: return null
+                BufferedReader(InputStreamReader(body.byteStream(), Charsets.ISO_8859_1)).use { reader ->
+                    parseTesouroTransparenteCsv(reader)
+                }
+            }
+        } catch (e: Exception) {
+            runCatching { Log.w(TAG, "Tesouro CSV fetch failed: ${e.message}") }
+            null
+        } finally {
+            // Abort the remaining ~14.7 MB of historical rows immediately once we break early
+            call.cancel()
+        }
+    }
+
+    private suspend fun discoverCkanCsvUrl(): String? = runCatching {
+        val resp = tesouroApi.getJsonUrl(URL_TESOURO_CKAN_PACKAGE)
+        if (!resp.isSuccessful) return@runCatching null
+        val raw = resp.body()?.string() ?: return@runCatching null
+        val resources = JSONObject(raw)
+            .optJSONObject("result")
+            ?.optJSONArray("resources")
+            ?: return@runCatching null
+        for (i in 0 until resources.length()) {
+            val res = resources.optJSONObject(i) ?: continue
+            val format = res.optString("format", "")
+            val url = res.optString("url", "")
+            if (format.equals("CSV", ignoreCase = true) && url.startsWith("http")) {
+                return@runCatching url
+            }
+        }
+        null
+    }.onFailure {
+        runCatching { Log.w(TAG, "CKAN discovery failed: ${it.message}") }
+    }.getOrNull()
 
     private suspend fun persistSnapshot(snapshot: MarketSnapshot) {
         appContext.marketCacheStore.edit { prefs ->
@@ -291,11 +317,10 @@ class MarketRatesRepository(
         private const val DEFAULT_IPCA = 4.63
         private const val DEFAULT_TR = 1.73
 
-        private const val URL_TESOURO_MIRROR_JSON = "https://api.radaropcoes.com/bonds.json"
         private const val URL_TESOURO_TRANSPARENTE_CSV =
             "https://www.tesourotransparente.gov.br/ckan/dataset/df56aa42-484a-4a59-8184-7676580c81e3/resource/796d2059-14e9-44e3-80c9-2d9e30b405c1/download/precotaxatesourodireto.csv"
-        private const val URL_TESOURO_DIRECT_JSON =
-            "https://www.tesourodireto.com.br/json/br/com/b3/tesourodireto/service/api/treasurybondsinfo.json"
+        private const val URL_TESOURO_CKAN_PACKAGE =
+            "https://www.tesourotransparente.gov.br/ckan/api/3/action/package_show?id=taxas-dos-titulos-ofertados-pelo-tesouro-direto"
 
         private val KEY_SELIC = doublePreferencesKey("selic")
         private val KEY_SELIC_OVER = doublePreferencesKey("selic_over")
@@ -379,6 +404,7 @@ class MarketRatesRepository(
             )
 
             var latestBaseDateMs = 0L
+            var consecutiveOlderRows = 0
             val latestByBond = HashMap<String, CsvBondRow>(64)
 
             while (true) {
@@ -396,7 +422,20 @@ class MarketRatesRepository(
                 if (tipo.isBlank() || taxaCompra <= 0.0) continue
                 val baseDate = parseDateFlexible(baseRaw, brParser, isoParser) ?: continue
                 val baseMs = baseDate.time
-                if (baseMs < latestBaseDateMs - 7L * 24L * 3600L * 1000L) continue
+
+                // Official Gov.br CSV is ordered newest-date-first (~58 rows per business day).
+                // Stop immediately once we enter a prior date so we read ~6 KB instead of 15 MB.
+                if (latestBaseDateMs > 0L && baseMs < latestBaseDateMs) {
+                    consecutiveOlderRows++
+                    if (latestByBond.isNotEmpty() && consecutiveOlderRows >= 25) {
+                        break
+                    }
+                    if (baseMs < latestBaseDateMs - 7L * 24L * 3600L * 1000L) {
+                        continue
+                    }
+                } else {
+                    consecutiveOlderRows = 0
+                }
 
                 val vencDate = parseDateFlexible(vencRaw, brParser, isoParser) ?: continue
                 val vencMs = vencDate.time
@@ -433,7 +472,7 @@ class MarketRatesRepository(
                     val years = max(0.25, (row.maturityMs - nowMs) / (1000.0 * 60 * 60 * 24 * 365.25))
                     val minInv = if (row.buyPu > 0.0) max(30.0, row.buyPu * 0.01) else 35.0
                     TreasuryBondItem(
-                        code = "${category}_${row.maturityStr}".replace(Regex("[^a-zA-Z0-9_]"), "_"),
+                        code = "${row.tipo}_${row.maturityStr}".replace(Regex("[^a-zA-Z0-9_]"), "_"),
                         name = displayName,
                         category = category,
                         annualBuyRate = row.buyRate,
@@ -449,6 +488,8 @@ class MarketRatesRepository(
 
         private fun classifyBondCategory(name: String): String = when {
             name.contains("Selic", ignoreCase = true) -> "Tesouro Selic"
+            name.contains("IGPM", ignoreCase = true) ||
+                name.contains("IGP-M", ignoreCase = true) -> "Tesouro IGP-M+"
             name.contains("IPCA", ignoreCase = true) ||
                 name.contains("Renda+", ignoreCase = true) ||
                 name.contains("Educa+", ignoreCase = true) -> "Tesouro IPCA+"
@@ -460,6 +501,7 @@ class MarketRatesRepository(
             return when (category) {
                 "Tesouro Selic" -> "SELIC + $rateFormatted"
                 "Tesouro IPCA+" -> "IPCA + $rateFormatted"
+                "Tesouro IGP-M+" -> "IGP-M + $rateFormatted"
                 else -> "$rateFormatted a.a."
             }
         }

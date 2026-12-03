@@ -19,22 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.automirrored.filled.ShowChart
-import androidx.compose.material.icons.filled.AccountBalance
-import androidx.compose.material.icons.filled.Bookmarks
-import androidx.compose.material.icons.filled.Calculate
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.Savings
-import androidx.compose.material.icons.filled.WorkspacePremium
-import androidx.compose.material.icons.outlined.AccountBalance
-import androidx.compose.material.icons.outlined.Bookmarks
-import androidx.compose.material.icons.outlined.Calculate
-import androidx.compose.material.icons.outlined.Savings
-import androidx.compose.material.icons.outlined.ShowChart
+import com.example.ui.theme.AppIcons
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -112,32 +97,32 @@ enum class AppTab(
 ) {
     SIMULATOR(
         R.string.tab_simulator,
-        Icons.Filled.Calculate,
-        Icons.Outlined.Calculate,
+        AppIcons.Calculate,
+        AppIcons.CalculateOutlined,
         "nav_tab_simulator"
     ),
     PASSIVE_INCOME(
         R.string.tab_passive_income,
-        Icons.Filled.Savings,
-        Icons.Outlined.Savings,
+        AppIcons.Savings,
+        AppIcons.SavingsOutlined,
         "nav_tab_passive_income"
     ),
     CHARTS(
         R.string.tab_charts,
-        Icons.AutoMirrored.Filled.ShowChart,
-        Icons.Outlined.ShowChart,
+        AppIcons.ShowChart,
+        AppIcons.ShowChart,
         "nav_tab_charts"
     ),
     MARKET(
         R.string.tab_market,
-        Icons.Filled.AccountBalance,
-        Icons.Outlined.AccountBalance,
+        AppIcons.AccountBalance,
+        AppIcons.AccountBalanceOutlined,
         "nav_tab_market"
     ),
     SAVED(
         R.string.tab_saved,
-        Icons.Filled.Bookmarks,
-        Icons.Outlined.Bookmarks,
+        AppIcons.Bookmarks,
+        AppIcons.BookmarksOutlined,
         "nav_tab_saved"
     )
 }
@@ -386,7 +371,7 @@ private fun AuthenticatedAppContent(
                                     modifier = Modifier.testTag("topbar_remove_ads_button")
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Filled.WorkspacePremium,
+                                        imageVector = AppIcons.WorkspacePremium,
                                         contentDescription = stringResource(R.string.action_remove_ads),
                                         tint = MaterialTheme.colorScheme.secondary
                                     )
@@ -397,7 +382,7 @@ private fun AuthenticatedAppContent(
                                 modifier = Modifier.testTag("topbar_export_pdf_button")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.PictureAsPdf,
+                                    imageVector = AppIcons.PictureAsPdf,
                                     contentDescription = stringResource(R.string.action_export_pdf),
                                     tint = MaterialTheme.colorScheme.primary
                                 )
@@ -407,7 +392,7 @@ private fun AuthenticatedAppContent(
                                 modifier = Modifier.testTag("topbar_theme_toggle_button")
                             ) {
                                 Icon(
-                                    imageVector = if (isDarkTheme) Icons.Filled.LightMode else Icons.Filled.DarkMode,
+                                    imageVector = if (isDarkTheme) AppIcons.LightMode else AppIcons.DarkMode,
                                     contentDescription = stringResource(R.string.action_toggle_theme)
                                 )
                             }
@@ -417,7 +402,7 @@ private fun AuthenticatedAppContent(
                                     modifier = Modifier.testTag("topbar_account_menu_button")
                                 ) {
                                     Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.Logout,
+                                        imageVector = AppIcons.Logout,
                                         contentDescription = stringResource(R.string.action_sign_out)
                                     )
                                 }
@@ -450,7 +435,7 @@ private fun AuthenticatedAppContent(
                                         },
                                         leadingIcon = {
                                             Icon(
-                                                imageVector = Icons.Filled.WorkspacePremium,
+                                                imageVector = AppIcons.WorkspacePremium,
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.secondary
                                             )
@@ -465,7 +450,7 @@ private fun AuthenticatedAppContent(
                                         text = { Text(stringResource(R.string.action_sign_out)) },
                                         leadingIcon = {
                                             Icon(
-                                                imageVector = Icons.AutoMirrored.Filled.Logout,
+                                                imageVector = AppIcons.Logout,
                                                 contentDescription = null
                                             )
                                         },
@@ -529,7 +514,14 @@ private fun AuthenticatedAppContent(
                                             contentDescription = stringResource(tab.labelRes)
                                         )
                                     },
-                                    label = { Text(stringResource(tab.labelRes)) },
+                                    label = {
+                                        Text(
+                                            text = stringResource(tab.labelRes),
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
                                     modifier = Modifier.testTag(tab.testTag)
                                 )
                             }

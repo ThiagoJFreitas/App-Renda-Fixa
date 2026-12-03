@@ -18,13 +18,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.OpenInNew
-import androidx.compose.material.icons.filled.PictureAsPdf
+import com.example.ui.theme.AppIcons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -139,7 +135,7 @@ fun SavedSimulationsScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.ErrorOutline,
+                            imageVector = AppIcons.ErrorOutline,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onErrorContainer,
                             modifier = Modifier.size(34.dp)
@@ -198,7 +194,7 @@ fun SavedSimulationsScreen(
                                     verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Filled.BookmarkBorder,
+                                        imageVector = AppIcons.BookmarkBorder,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(42.dp)
@@ -332,7 +328,7 @@ private fun SavedSimulationCard(
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.EmojiEvents,
+                            imageVector = AppIcons.EmojiEvents,
                             contentDescription = null,
                             tint = cs.onPrimaryContainer,
                             modifier = Modifier.size(18.dp)
@@ -381,7 +377,7 @@ private fun SavedSimulationCard(
                         .height(48.dp)
                         .testTag("open_sim_${simulation.id}")
                 ) {
-                    Icon(Icons.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(AppIcons.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Abrir")
                 }
@@ -393,7 +389,7 @@ private fun SavedSimulationCard(
                         .height(48.dp)
                         .testTag("pdf_sim_${simulation.id}")
                 ) {
-                    Icon(Icons.Filled.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(AppIcons.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("PDF")
                 }

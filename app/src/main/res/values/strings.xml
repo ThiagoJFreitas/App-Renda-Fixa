@@ -29,9 +29,9 @@
     <string name="cd_apply_bond">Aplicar título no simulador</string>
     <string name="action_remove_ads">Remover anúncios</string>
     <string name="ad_label">Anúncio</string>
-    <!-- Substitua pelos IDs reais do seu aplicativo no Google AdMob antes de publicar em produção -->
-    <string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
-    <string name="admob_banner_top_unit_id" translatable="false">ca-app-pub-3940256099942544/6300978111</string>
-    <string name="admob_banner_bottom_unit_id" translatable="false">ca-app-pub-3940256099942544/6300978111</string>
-    <string name="admob_interstitial_unit_id" translatable="false">ca-app-pub-3940256099942544/1033173712</string>
+    <!-- IDs reais de produção do Google AdMob -->
+    <string name="admob_app_id" translatable="false">ca-app-pub-2406039763473621~6592048131</string>
+    <string name="admob_banner_top_unit_id" translatable="false">ca-app-pub-2406039763473621/5629274076</string>
+    <string name="admob_banner_bottom_unit_id" translatable="false">ca-app-pub-2406039763473621/5714527849</string>
+    <string name="admob_interstitial_unit_id" translatable="false">ca-app-pub-2406039763473621/1690029062</string>
 </resources>

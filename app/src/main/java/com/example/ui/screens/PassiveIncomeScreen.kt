@@ -27,12 +27,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.WarningAmber
+import com.example.ui.theme.AppIcons
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -127,7 +123,7 @@ fun PassiveIncomeScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.WarningAmber,
+                                imageVector = AppIcons.WarningAmber,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onErrorContainer
                             )
@@ -337,7 +333,7 @@ private fun PassiveIncomeHeroCard(
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.EmojiEvents,
+                            imageVector = AppIcons.EmojiEvents,
                             contentDescription = stringResource(R.string.cd_best_investment),
                             tint = cs.onSecondaryContainer,
                             modifier = Modifier.size(14.dp)
@@ -441,7 +437,7 @@ private fun PassiveIncomeHeroCard(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Schedule,
+                            imageVector = AppIcons.Schedule,
                             contentDescription = null,
                             tint = cs.onPrimary,
                             modifier = Modifier.size(16.dp)
@@ -564,7 +560,7 @@ private fun PassiveIncomeAssetCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(30.dp)
+                        .size(34.dp)
                         .clip(CircleShape)
                         .background(if (isBest) cs.primary else accent.copy(alpha = 0.15f)),
                     contentAlignment = Alignment.Center
@@ -641,7 +637,7 @@ private fun PassiveIncomeAssetCard(
                 }
 
                 Icon(
-                    imageVector = if (isExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                    imageVector = if (isExpanded) AppIcons.ExpandLess else AppIcons.ExpandMore,
                     contentDescription = if (isExpanded) {
                         stringResource(R.string.cd_collapse_details)
                     } else {

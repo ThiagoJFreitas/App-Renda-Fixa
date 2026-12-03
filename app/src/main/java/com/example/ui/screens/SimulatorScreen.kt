@@ -29,15 +29,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BookmarkAdd
-import androidx.compose.material.icons.filled.Calculate
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Tune
+import com.example.ui.theme.AppIcons
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -373,7 +367,7 @@ private fun SimulationInputCard(
                     },
                     decimals = 0,
                     testTagName = "term_value_input",
-                    modifier = Modifier.width(106.dp)
+                    modifier = Modifier.width(96.dp)
                 )
 
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.weight(1f)) {
@@ -387,7 +381,13 @@ private fun SimulationInputCard(
                             ),
                             modifier = Modifier.testTag("term_unit_${unit.name.lowercase()}")
                         ) {
-                            Text(unit.label, maxLines = 1, style = MaterialTheme.typography.labelMedium)
+                            Text(
+                                text = unit.label,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.labelMedium
+                            )
                         }
                     }
                 }
@@ -437,7 +437,7 @@ private fun SimulationInputCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Tune,
+                        imageVector = AppIcons.Tune,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(18.dp)
@@ -449,7 +449,7 @@ private fun SimulationInputCard(
                     )
                 }
                 Icon(
-                    imageVector = if (ratesExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                    imageVector = if (ratesExpanded) AppIcons.ExpandLess else AppIcons.ExpandMore,
                     contentDescription = if (ratesExpanded) {
                         stringResource(R.string.cd_collapse_details)
                     } else {
@@ -608,7 +608,7 @@ private fun SimulationInputCard(
                     .testTag("run_simulation_button")
             ) {
                 Icon(
-                    imageVector = Icons.Filled.Calculate,
+                    imageVector = AppIcons.Calculate,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp)
                 )
@@ -661,7 +661,7 @@ private fun WinnerHeroCard(
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.EmojiEvents,
+                            imageVector = AppIcons.EmojiEvents,
                             contentDescription = stringResource(R.string.cd_best_investment),
                             tint = colorScheme.onSecondaryContainer,
                             modifier = Modifier.size(14.dp)
@@ -763,7 +763,7 @@ private fun WinnerHeroCard(
                         .height(48.dp)
                         .testTag("save_simulation_button")
                 ) {
-                    Icon(Icons.Filled.BookmarkAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(AppIcons.BookmarkAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Salvar", maxLines = 1)
                 }
@@ -783,7 +783,7 @@ private fun WinnerHeroCard(
                         .height(48.dp)
                         .testTag("export_pdf_button")
                 ) {
-                    Icon(Icons.Filled.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(AppIcons.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("PDF", maxLines = 1)
                 }
@@ -820,13 +820,16 @@ private fun HeroStatBlock(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = onPrimary.copy(alpha = 0.8f)
+            color = onPrimary.copy(alpha = 0.85f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
         Text(
             text = value,
             style = NumberMediumStyle,
             color = onPrimary,
-            maxLines = 1
+            maxLines = 1,
+            softWrap = false
         )
     }
 }
@@ -866,7 +869,7 @@ private fun AssetRankingCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(30.dp)
+                        .size(34.dp)
                         .clip(CircleShape)
                         .background(if (isWinner) colorScheme.primary else accent.copy(alpha = 0.15f)),
                     contentAlignment = Alignment.Center
@@ -939,7 +942,7 @@ private fun AssetRankingCard(
                 }
 
                 Icon(
-                    imageVector = if (isExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                    imageVector = if (isExpanded) AppIcons.ExpandLess else AppIcons.ExpandMore,
                     contentDescription = if (isExpanded) {
                         stringResource(R.string.cd_collapse_details)
                     } else {
@@ -990,13 +993,17 @@ private fun DetailRow(label: String, value: String, highlight: Boolean = false) 
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
         )
+        Spacer(Modifier.width(8.dp))
         Text(
             text = value,
             style = NumberSmallStyle,
             fontWeight = if (highlight) FontWeight.Bold else FontWeight.Medium,
-            color = if (highlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+            color = if (highlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }

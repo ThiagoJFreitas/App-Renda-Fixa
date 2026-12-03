@@ -22,9 +22,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.AccountBalance
-import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Refresh
+import com.example.ui.theme.AppIcons
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -131,7 +130,7 @@ fun MarketRatesScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.CloudOff,
+                                imageVector = AppIcons.CloudOff,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onErrorContainer
                             )
@@ -252,7 +251,7 @@ fun MarketRatesScreen(
                                 )
                             } else if (snapshot.treasuryBonds.isNotEmpty() && selectedCategory != "Todos") {
                                 Icon(
-                                    imageVector = Icons.Filled.AccountBalance,
+                                    imageVector = AppIcons.AccountBalance,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(32.dp)
@@ -267,7 +266,7 @@ fun MarketRatesScreen(
                                 }
                             } else {
                                 Icon(
-                                    imageVector = Icons.Filled.AccountBalance,
+                                    imageVector = AppIcons.AccountBalance,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(34.dp)
@@ -408,7 +407,7 @@ private fun TreasuryBondCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Investimento mínimo: ${BrFormatters.currency(bond.minInvestment)}",
                         style = NumberSmallStyle,
@@ -422,6 +421,7 @@ private fun TreasuryBondCard(
                         )
                     }
                 }
+                Spacer(Modifier.width(8.dp))
                 Button(
                     onClick = onApply,
                     shape = RoundedCornerShape(12.dp),
